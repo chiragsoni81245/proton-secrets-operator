@@ -27,6 +27,7 @@ import (
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -190,6 +191,17 @@ func main() {
 			&corev1.Secret{}: {Label: labels.SelectorFromSet(labels.Set{
 				protonv1alpha1.ManagedByLabel: protonv1alpha1.ManagedByValue,
 			})},
+		}},
+		// Rollout targets are read on demand with get;patch and never watched.
+		// Reading them through the cache would start a cluster-wide list+watch
+		// informer (needing broader RBAC and holding every workload in memory),
+		// so read these types straight from the API server instead.
+		Client: client.Options{Cache: &client.CacheOptions{
+			DisableFor: []client.Object{
+				&appsv1.Deployment{},
+				&appsv1.StatefulSet{},
+				&appsv1.DaemonSet{},
+			},
 		}},
 		LeaderElectionID: "5f4224b3.proton-secrets.io",
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily
